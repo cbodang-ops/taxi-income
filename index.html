@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>택시 수입 계기판 v4 + 히스토리 (강조버전)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f5f5f5;
+        }
+        .tabs {
+            display: flex;
+            margin: 8px auto 0;
+            max-width: 520px;
+        }
+        .tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            background: #e0e0e0;
+            border: none;
+            outline: none;
+            font-size: 14px;
+        }
+        .tab.active {
+            background: #007bff;
+            color: #fff;
+        }
+        .container {
+            max-width: 520px;
+            margin: 0 auto 16px;
+            background: #ffffff;
+            padding: 16px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        h1 {
+            font-size: 20px;
+            margin-top: 0;
+            margin-bottom: 8px;
+            text-align: left;
+        }
+        .section-title {
+            font-size: 15px;
+            font-weight: 700;
+            margin-top: 8px;
+        }
+        .stat {
+            margin-top: 4px;
+            font-size: 14px;
+        }
+        .stat strong {
+            font-weight: 700;
+        }
+        .gauge-wrapper {
+            margin-top: 8px;
+        }
+        .gauge-bg {
+            width: 100%;
+            height: 18px;
+            border-radius: 999px;
+            background: #eee;
+            overflow: hidden;
+        }
+        .gauge-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #28a745, #ffc107, #dc3545);
+            transition: width 0.3s;
+        }
+        .divider {
+            height: 1px;
+            background: #ddd;
+            margin: 16px 0;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        input[type="number"], select {
+            width: 100%;
+            padding: 8px;
+            margin-top: 3px;
+            font-size: 15px;
+            box-sizing: border-box;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 14px;
+            font-size: 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: #007bff;
+            color: white;
+        }
+        button.secondary {
+            background: #777;
+            margin-top: 8px;
+        }
+        .small {
+            font-size: 11px;
+            color: #777;
+            margin-top: 3px;
+        }
+        .view {
+            display: none;
+        }
+        .view.active {
+            display: block;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+            font-size: 13px;
+        }
+        th, td {
+            padding: 6px 4px;
+            border-bottom: 1px solid #eee;
+            text-align: right;
+        }
+        th:first-child, td:first-child {
+            text-align: left;
+        }
+        th {
+            background: #f1f1f1;
+            font-weight: 600;
+        }
+        .no-data {
+            text-align: center;
+            padding: 12px 0;
+            font-size: 13px;
+            color: #777;
+        }
+        .filter-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .filter-row > div {
+            flex: 1;
+        }
+
+        /* 🔹 강조 스타일 */
+        #quotaPercentText {
+            font-size: 20px;
+            font-weight: 800;
+            color: #0052cc;
+            margin-top: 6px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: #eef3ff;
+        }
+        #expectedSalaryText {
+            font-size: 22px;
+            font-weight: 800;
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: #f0f7ff;
+            border: 1px solid #cfe0ff;
+            text-align: left;
+        }
+        #monthIncomeText,
+        #monthlyQuotaText {
+            font-size: 14px;
+        }
+
+        /* 오늘 마감 수입 입력 영역 강조 */
+        .today-panel {
+            margin-top: 6px;
+            padding: 10px 12px 12px;
+            border-radius: 12px;
+            background: #f8fafc;
+            border: 1px solid #dbeafe;
+        }
+        .today-panel label {
+            font-size: 15px;
+        }
+        #todayIncome {
+            font-size: 17px;
+            padding: 10px;
+            font-weight: 600;
+        }
+        #saveTodayBtn {
+            margin-top: 12px;
+            padding: 12px;
+            font-size: 16px;
+            font-weight: 700;
+            background: #22c55e;
+        }
+        #clearTodayBtn {
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="tabs">
+    <button class="tab active" id="tabMain">메인</button>
+    <button class="tab" id="tabPerformance">근무실적</button>
+    <button class="tab" id="tabSettings">설정</button>
+</div>
+
+<div class="container">
+
+    <!-- 메인 화면 -->
+    <div id="mainView" class="view active">
+        <h1>택시 수입 계기판</h1>
+
+        <div class="stat" id="periodLabel"></div>
+
+        <div class="section-title">월 사납금 진행상황 (정산 기준 기간)</div>
+        <div class="stat" id="monthIncomeText">기간 누적 수입: 0원</div>
+        <div class="stat" id="monthlyQuotaText">월 사납금: -</div>
+        <div class="stat" id="quotaPercentText">사납금 달성률: -</div>
+
+        <div class="gauge-wrapper">
+            <div class="gauge-bg">
+                <div class="gauge-fill" id="gaugeFill"></div>
+            </div>
+            <div class="small">게이지는 월 사납금 기준 100%까지만 표시됩니다.</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section-title">근무일수 / 쉬는 날 (정산 기준 기간)</div>
+        <div class="stat" id="elapsedDaysText">기간 경과 일수: -</div>
+        <div class="stat" id="workedDaysText">일한 날: -</div>
+        <div class="stat" id="offDaysText">일하지 않은 날: -</div>
+
+        <div class="divider"></div>
+
+        <div class="section-title">수익 및 예상 급여 (정산 기준 기간)</div>
+        <div class="stat" id="totalRevenueText">지금까지 총 수익(매출): 0원</div>
+        <div class="stat" id="baseSalaryEarnedText">누적 기본급(예상): -</div>
+        <div class="stat" id="extraShareText">추가 수익 몫(예상): -</div>
+        <div class="stat" id="deductionText">예상 공제(세금 등): -</div>
+        <div id="expectedSalaryText">
+            예상 급여(세후): -
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section-title">오늘 마감 수입</div>
+        <div class="today-panel">
+            <label for="todayIncome">오늘 마감 수입 (원)</label>
+            <input id="todayIncome" type="number" placeholder="예: 250000">
+
+            <button id="saveTodayBtn">오늘 수입 저장(누적)</button>
+            <button id="clearTodayBtn" class="secondary">오늘 수입 삭제</button>
+
+            <div class="small" style="margin-top:10px;">
+                · 같은 날 수입을 여러 번 저장하면 해당 날짜에 <b>누적</b>됩니다.<br>
+                · 정산 기준일이 지나면, 기존 근무실적 데이터는 남지만<br>
+                  메인 화면의 수치·급여 계산은 새 기간 기준으로 초기화됩니다.
+            </div>
+        </div>
+    </div>
+
+    <!-- 근무실적 화면 -->
+    <div id="performanceView" class="view">
+        <h1>근무실적</h1>
+
+        <div class="filter-row">
+            <div>
+                <label for="yearSelect">년도</label>
+                <select id="yearSelect"></select>
+            </div>
+            <div>
+                <label for="monthSelect">월</label>
+                <select id="monthSelect"></select>
+            </div>
+        </div>
+
+        <div class="stat" id="perfMonthLabel" style="margin-top:8px;">-</div>
+        <div class="stat" id="perfSummaryText">선택 월 총 수익: 0원 / 근무일수: 0일</div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>날짜</th>
+                    <th>수익(원)</th>
+                </tr>
+            </thead>
+            <tbody id="performanceTableBody">
+            </tbody>
+        </table>
+        <div class="no-data" id="performanceNoData" style="display:none;">
+            선택한 월에 저장된 근무 기록이 없습니다.
+        </div>
+
+        <div class="small" style="margin-top:10px;">
+            · 기본값은 당월 기준으로 표시됩니다.<br>
+            · 상단에서 년/월을 선택하면 과거 월의 매출도 조회할 수 있습니다.
+        </div>
+    </div>
+
+    <!-- 설정 화면 -->
+    <div id="settingsView" class="view">
+        <h1>설정</h1>
+
+        <div class="section-title">사납금 / 근무일 설정</div>
+        <label for="dailyQuota">일 사납금 (원)</label>
+        <input id="dailyQuota" type="number" placeholder="예: 207000">
+
+        <label for="workDays">월 기준 근무일수 (일)</label>
+        <input id="workDays" type="number" placeholder="기본값: 26">
+
+        <label for="resetDay">급여 계산 기준일 (매월 며칠, 1~31)</label>
+        <input id="resetDay" type="number" placeholder="예: 1 (매월 1일 기준)" />
+
+        <div class="stat" id="previewMonthlyQuota">예상 월 사납금: -</div>
+
+        <div class="divider"></div>
+
+        <div class="section-title">급여 구조 설정</div>
+        <label for="baseSalary">월 기본급 (원)</label>
+        <input id="baseSalary" type="number" placeholder="예: 2000000">
+
+        <label for="driverShare">사납금 초과분 중 기사 몫 (%)</label>
+        <input id="driverShare" type="number" placeholder="예: 50">
+
+        <label for="taxRate">급여에서 세금·공제 비율 (%)</label>
+        <input id="taxRate" type="number" placeholder="예: 10">
+
+        <button id="saveSettingsBtn">설정 저장</button>
+
+        <div class="small" style="margin-top:10px;">
+            · 일 사납금을 입력하면 “월 사납금 = 일 사납금 × 근무일수”로 계산됩니다.<br>
+            · 급여 계산 기준일은 예를 들어 10으로 설정 시, 매월 10일~다음달 9일까지가<br>
+              하나의 정산 기간으로 계산됩니다.<br>
+            · 월 기본급은 월 사납금 안에 포함된 구조라고 가정합니다.<br>
+            · 사납금 초과분은 설정한 비율만큼 기사에게 귀속됩니다.<br>
+            · 급여에서 세금·공제 비율은 기본급 + 추가수익 몫 합계에 일괄 적용됩니다.
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const STORAGE_KEY_SETTINGS = "taxi_income_settings_v2";
+    const STORAGE_KEY_INCOME = "taxi_income_json_v2";
+
+    const tabMain = document.getElementById("tabMain");
+    const tabPerformance = document.getElementById("tabPerformance");
+    const tabSettings = document.getElementById("tabSettings");
+    const mainView = document.getElementById("mainView");
+    const performanceView = document.getElementById("performanceView");
+    const settingsView = document.getElementById("settingsView");
+
+    function setActiveTab(target) {
+        [tabMain, tabPerformance, tabSettings].forEach(t => t.classList.remove("active"));
+        [mainView, performanceView, settingsView].forEach(v => v.classList.remove("active"));
+
+        if (target === "main") {
+            tabMain.classList.add("active");
+            mainView.classList.add("active");
+            updateSummary();
+        } else if (target === "performance") {
+            tabPerformance.classList.add("active");
+            performanceView.classList.add("active");
+            initPerformanceSelectors();
+            updatePerformanceView();
+        } else if (target === "settings") {
+            tabSettings.classList.add("active");
+            settingsView.classList.add("active");
+            loadSettingsToForm();
+            updateMonthlyQuotaPreview();
+        }
+    }
+
+    tabMain.addEventListener("click", () => setActiveTab("main"));
+    tabPerformance.addEventListener("click", () => setActiveTab("performance"));
+    tabSettings.addEventListener("click", () => setActiveTab("settings"));
+
+    const todayIncomeInput = document.getElementById("todayIncome");
+    const saveTodayBtn = document.getElementById("saveTodayBtn");
+    const clearTodayBtn = document.getElementById("clearTodayBtn");
+
+    const periodLabel = document.getElementById("periodLabel");
+    const monthIncomeText = document.getElementById("monthIncomeText");
+    const monthlyQuotaText = document.getElementById("monthlyQuotaText");
+    const quotaPercentText = document.getElementById("quotaPercentText");
+    const gaugeFill = document.getElementById("gaugeFill");
+
+    const elapsedDaysText = document.getElementById("elapsedDaysText");
+    const workedDaysText = document.getElementById("workedDaysText");
+    const offDaysText = document.getElementById("offDaysText");
+
+    const totalRevenueText = document.getElementById("totalRevenueText");
+    const baseSalaryEarnedText = document.getElementById("baseSalaryEarnedText");
+    const extraShareText = document.getElementById("extraShareText");
+    const deductionText = document.getElementById("deductionText");
+    const expectedSalaryText = document.getElementById("expectedSalaryText");
+
+    const yearSelect = document.getElementById("yearSelect");
+    const monthSelect = document.getElementById("monthSelect");
+    const perfMonthLabel = document.getElementById("perfMonthLabel");
+    const perfSummaryText = document.getElementById("perfSummaryText");
+    const performanceTableBody = document.getElementById("performanceTableBody");
+    const performanceNoData = document.getElementById("performanceNoData");
+
+    const dailyQuotaInput = document.getElementById("dailyQuota");
+    const workDaysInput = document.getElementById("workDays");
+    const resetDayInput = document.getElementById("resetDay");
+    const baseSalaryInput = document.getElementById("baseSalary");
+    const driverShareInput = document.getElementById("driverShare");
+    const taxRateInput = document.getElementById("taxRate");
+    const previewMonthlyQuota = document.getElementById("previewMonthlyQuota");
+    const saveSettingsBtn = document.getElementById("saveSettingsBtn");
+
+    function formatMoney(num) {
+        if (isNaN(num)) return "0";
+        return num.toLocaleString("ko-KR");
+    }
+
+    function getToday() {
+        return new Date();
+    }
+
+    function getTodayKey() {
+        const d = getToday();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+    }
+
+    function parseDateKey(dateKey) {
+        const parts = dateKey.split("-").map(Number);
+        if (parts.length !== 3) return null;
+        const [y, m, d] = parts;
+        return new Date(y, m - 1, d);
+    }
+
+    function loadIncomeJson() {
+        const saved = localStorage.getItem(STORAGE_KEY_INCOME);
+        if (!saved) return {};
+        try {
+            return JSON.parse(saved);
+        } catch (e) {
+            console.error("JSON parse error", e);
+            return {};
+        }
+    }
+
+    function saveIncomeJson(obj) {
+        localStorage.setItem(STORAGE_KEY_INCOME, JSON.stringify(obj));
+    }
+
+    function defaultSettings() {
+        return {
+            dailyQuota: 207000,
+            workDays: 26,
+            baseSalary: 2000000,
+            driverShare: 50,
+            taxRate: 10,
+            resetDay: 1
+        };
+    }
+
+    function loadSettings() {
+        const saved = localStorage.getItem(STORAGE_KEY_SETTINGS);
+        if (!saved) {
+            return defaultSettings();
+        }
+        try {
+            const obj = JSON.parse(saved);
+            const def = defaultSettings();
+            return {
+                dailyQuota: obj.dailyQuota || def.dailyQuota,
+                workDays: obj.workDays || def.workDays,
+                baseSalary: obj.baseSalary || def.baseSalary,
+                driverShare: (obj.driverShare === 0 ? 0 : (obj.driverShare || def.driverShare)),
+                taxRate: (obj.taxRate === 0 ? 0 : (obj.taxRate || def.taxRate)),
+                resetDay: obj.resetDay || def.resetDay
+            };
+        } catch (e) {
+            console.error("settings parse error", e);
+            return defaultSettings();
+        }
+    }
+
+    function saveSettings(settings) {
+        localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+    }
+
+    function loadSettingsToForm() {
+        const s = loadSettings();
+        dailyQuotaInput.value = s.dailyQuota;
+        workDaysInput.value = s.workDays;
+        baseSalaryInput.value = s.baseSalary;
+        driverShareInput.value = s.driverShare;
+        taxRateInput.value = s.taxRate;
+        resetDayInput.value = s.resetDay;
+    }
+
+    function updateMonthlyQuotaPreview() {
+        const daily = parseInt(dailyQuotaInput.value, 10);
+        const days = parseInt(workDaysInput.value, 10);
+        if (!daily || !days || daily <= 0 || days <= 0) {
+            previewMonthlyQuota.textContent = "예상 월 사납금: -";
+            return;
+        }
+        const monthly = daily * days;
+        previewMonthlyQuota.textContent = `예상 월 사납금: ${formatMoney(monthly)}원`;
+    }
+
+    workDaysInput.addEventListener("input", updateMonthlyQuotaPreview);
+    dailyQuotaInput.addEventListener("input", updateMonthlyQuotaPreview);
+
+    saveSettingsBtn.addEventListener("click", () => {
+        const daily = parseInt(dailyQuotaInput.value, 10);
+        const days = parseInt(workDaysInput.value, 10);
+        const base = parseInt(baseSalaryInput.value, 10);
+        const share = parseFloat(driverShareInput.value);
+        const tax = parseFloat(taxRateInput.value);
+        let resetDay = parseInt(resetDayInput.value, 10);
+
+        if (!daily || daily <= 0) {
+            alert("일 사납금을 올바르게 입력하세요.");
+            return;
+        }
+        if (!days || days <= 0) {
+            alert("월 기준 근무일수를 올바르게 입력하세요.");
+            return;
+        }
+        if (!base || base <= 0) {
+            alert("월 기본급을 올바르게 입력하세요.");
+            return;
+        }
+        if (isNaN(resetDay) || resetDay < 1 || resetDay > 31) {
+            resetDay = 1;
+        }
+
+        const settings = {
+            dailyQuota: daily,
+            workDays: days,
+            baseSalary: base,
+            driverShare: isNaN(share) ? 50 : share,
+            taxRate: isNaN(tax) ? 10 : tax,
+            resetDay: resetDay
+        };
+        saveSettings(settings);
+        updateSummary();
+        alert("설정이 저장되었습니다.");
+    });
+
+    function getCurrentPeriod(settings) {
+        const today = getToday();
+        const resetDay = settings.resetDay || 1;
+
+        const tYear = today.getFullYear();
+        const tMonth = today.getMonth();
+        const tDate = today.getDate();
+
+        let startYear, startMonth;
+        if (tDate >= resetDay) {
+            startYear = tYear;
+            startMonth = tMonth;
+        } else {
+            if (tMonth === 0) {
+                startYear = tYear - 1;
+                startMonth = 11;
+            } else {
+                startYear = tYear;
+                startMonth = tMonth - 1;
+            }
+        }
+        const startDate = new Date(startYear, startMonth, resetDay);
+        const endDate = new Date(tYear, tMonth, tDate);
+        return { startDate, endDate };
+    }
+
+    function isDateInPeriod(date, period) {
+        const d = date.getTime();
+        return d >= period.startDate.getTime() && d <= period.endDate.getTime();
+    }
+
+    function formatDateLabel(date) {
+        const y = date.getFullYear();
+        const m = date.getMonth() + 1;
+        const d = date.getDate();
+        return `${y}년 ${m}월 ${d}일`;
+    }
+
+    function updateSummary() {
+        const settings = loadSettings();
+        const incomeObj = loadIncomeJson();
+        const period = getCurrentPeriod(settings);
+
+        periodLabel.textContent = `정산 기준 기간: ${formatDateLabel(period.startDate)} ~ ${formatDateLabel(period.endDate)}`;
+
+        let periodIncome = 0;
+        let workedDays = 0;
+        const seenDays = new Set();
+
+        for (const [dateKey, value] of Object.entries(incomeObj)) {
+            const dateObj = parseDateKey(dateKey);
+            if (!dateObj) continue;
+            if (isDateInPeriod(dateObj, period)) {
+                const income = Number(value) || 0;
+                if (income > 0) {
+                    periodIncome += income;
+                    const dayKey = dateObj.toDateString();
+                    if (!seenDays.has(dayKey)) {
+                        seenDays.add(dayKey);
+                        workedDays += 1;
+                    }
+                }
+            }
+        }
+
+        const msPerDay = 24 * 60 * 60 * 1000;
+        const elapsedDays = Math.floor((period.endDate - period.startDate) / msPerDay) + 1;
+        const offDays = Math.max(0, elapsedDays - workedDays);
+
+        elapsedDaysText.textContent = `기간 경과 일수: ${elapsedDays}일`;
+        workedDaysText.textContent = `일한 날: ${workedDays}일`;
+        offDaysText.textContent = `일하지 않은 날: ${offDays}일`;
+
+        monthIncomeText.textContent = `기간 누적 수입: ${formatMoney(periodIncome)}원`;
+        totalRevenueText.textContent = `지금까지 총 수익(매출): ${formatMoney(periodIncome)}원`;
+
+        const dailyQuota = settings.dailyQuota;
+        const workDays = settings.workDays;
+        const baseSalary = settings.baseSalary;
+        const driverShare = settings.driverShare;
+        const taxRate = settings.taxRate;
+
+        if (!dailyQuota || !workDays || dailyQuota <= 0 || workDays <= 0) {
+            monthlyQuotaText.textContent = "월 사납금: - (설정 필요)";
+            quotaPercentText.textContent = "사납금 달성률: -";
+            gaugeFill.style.width = "0%";
+            baseSalaryEarnedText.textContent = "누적 기본급(예상): -";
+            extraShareText.textContent = "추가 수익 몫(예상): -";
+            deductionText.textContent = "예상 공제(세금 등): -";
+            expectedSalaryText.textContent = "예상 급여(세후): -";
+            return;
+        }
+
+        const monthlyQuota = dailyQuota * workDays;
+        monthlyQuotaText.textContent = `월 사납금: ${formatMoney(monthlyQuota)}원`;
+
+        const percent = (periodIncome / monthlyQuota) * 100;
+        const clampedPercent = Math.max(0, Math.min(100, percent));
+        quotaPercentText.textContent = `사납금 달성률: ${isNaN(clampedPercent) ? "-" : clampedPercent.toFixed(1) + "%"}`;
+        gaugeFill.style.width = isNaN(clampedPercent) ? "0%" : `${clampedPercent}%`;
+
+        let baseEarned = 0;
+        let extraShareAmount = 0;
+        let deduction = 0;
+        let netSalary = 0;
+
+        if (baseSalary > 0) {
+            const progressRatio = Math.max(0, Math.min(1, periodIncome / monthlyQuota));
+            baseEarned = baseSalary * progressRatio;
+        }
+
+        if (periodIncome > monthlyQuota && driverShare > 0) {
+            const extraIncome = periodIncome - monthlyQuota;
+            extraShareAmount = extraIncome * (driverShare / 100);
+        }
+
+        const grossSalary = baseEarned + extraShareAmount;
+        if (grossSalary > 0 && taxRate >= 0) {
+            deduction = grossSalary * (taxRate / 100);
+            netSalary = grossSalary - deduction;
+        }
+
+        if (grossSalary > 0) {
+            baseSalaryEarnedText.textContent = `누적 기본급(예상): ${formatMoney(Math.round(baseEarned))}원`;
+            extraShareText.textContent = `추가 수익 몫(예상): ${formatMoney(Math.round(extraShareAmount))}원`;
+            deductionText.textContent = `예상 공제(세금 등): ${formatMoney(Math.round(deduction))}원`;
+            expectedSalaryText.textContent = `예상 급여(세후): ${formatMoney(Math.round(netSalary))}원`;
+        } else {
+            baseSalaryEarnedText.textContent = "누적 기본급(예상): -";
+            extraShareText.textContent = "추가 수익 몫(예상): -";
+            deductionText.textContent = "예상 공제(세금 등): -";
+            expectedSalaryText.textContent = "예상 급여(세후): -";
+        }
+    }
+
+    function initPerformanceSelectors() {
+        const incomeObj = loadIncomeJson();
+        const years = new Set();
+        const monthsByYear = {};
+
+        for (const key of Object.keys(incomeObj)) {
+            const parts = key.split("-");
+            if (parts.length !== 3) continue;
+            const y = parts[0];
+            const m = parts[1];
+            years.add(y);
+            if (!monthsByYear[y]) monthsByYear[y] = new Set();
+            monthsByYear[y].add(m);
+        }
+
+        const today = getToday();
+        const currentYear = String(today.getFullYear());
+        const currentMonth = String(today.getMonth() + 1).padStart(2, "0");
+
+        if (years.size === 0) {
+            years.add(currentYear);
+            monthsByYear[currentYear] = new Set([currentMonth]);
+        }
+
+        const sortedYears = Array.from(years).sort();
+        const prevSelectedYear = yearSelect.value || currentYear;
+        yearSelect.innerHTML = "";
+        sortedYears.forEach(y => {
+            const opt = document.createElement("option");
+            opt.value = y;
+            opt.textContent = `${y}년`;
+            yearSelect.appendChild(opt);
+        });
+        if (sortedYears.includes(prevSelectedYear)) {
+            yearSelect.value = prevSelectedYear;
+        } else {
+            yearSelect.value = sortedYears[sortedYears.length - 1];
+        }
+
+        const selectedYear = yearSelect.value;
+        const monthSet = monthsByYear[selectedYear] || new Set([currentMonth]);
+        const sortedMonths = Array.from(monthSet).sort();
+        const prevSelectedMonth = monthSelect.value || currentMonth;
+        monthSelect.innerHTML = "";
+        sortedMonths.forEach(m => {
+            const opt = document.createElement("option");
+            opt.value = m;
+            opt.textContent = `${parseInt(m, 10)}월`;
+            monthSelect.appendChild(opt);
+        });
+        if (sortedMonths.includes(prevSelectedMonth)) {
+            monthSelect.value = prevSelectedMonth;
+        } else {
+            monthSelect.value = sortedMonths[sortedMonths.length - 1];
+        }
+
+        yearSelect.onchange = () => {
+            initPerformanceSelectors();
+            updatePerformanceView();
+        };
+        monthSelect.onchange = () => {
+            updatePerformanceView();
+        };
+    }
+
+    function updatePerformanceView() {
+        const incomeObj = loadIncomeJson();
+        const year = yearSelect.value;
+        const month = monthSelect.value;
+        if (!year || !month) return;
+
+        perfMonthLabel.textContent = `${year}년 ${parseInt(month, 10)}월 근무실적`;
+
+        const prefix = `${year}-${month}`;
+        const rows = [];
+        let total = 0;
+        const seenDays = new Set();
+
+        for (const [dateKey, value] of Object.entries(incomeObj)) {
+            if (dateKey.startsWith(prefix)) {
+                const income = Number(value) || 0;
+                if (income > 0) {
+                    rows.push({ date: dateKey, income });
+                    total += income;
+                    seenDays.add(dateKey);
+                }
+            }
+        }
+
+        rows.sort((a, b) => a.date.localeCompare(b.date));
+
+        performanceTableBody.innerHTML = "";
+        if (rows.length === 0) {
+            performanceNoData.style.display = "block";
+        } else {
+            performanceNoData.style.display = "none";
+            for (const row of rows) {
+                const tr = document.createElement("tr");
+                const tdDate = document.createElement("td");
+                const tdIncome = document.createElement("td");
+                tdDate.textContent = row.date;
+                tdIncome.textContent = formatMoney(row.income);
+                tr.appendChild(tdDate);
+                tr.appendChild(tdIncome);
+                performanceTableBody.appendChild(tr);
+            }
+        }
+
+        perfSummaryText.textContent = `선택 월 총 수익: ${formatMoney(total)}원 / 근무일수: ${seenDays.size}일`;
+    }
+
+    saveTodayBtn.addEventListener("click", () => {
+        const todayVal = parseInt(todayIncomeInput.value, 10);
+        if (isNaN(todayVal) || todayVal < 0) {
+            alert("오늘 마감 수입을 올바르게 입력하세요.");
+            return;
+        }
+        const incomeObj = loadIncomeJson();
+        const todayKey = getTodayKey();
+        const prev = incomeObj[todayKey] ? Number(incomeObj[todayKey]) || 0 : 0;
+        incomeObj[todayKey] = prev + todayVal;
+        saveIncomeJson(incomeObj);
+        todayIncomeInput.value = "";
+        updateSummary();
+        if (performanceView.classList.contains("active")) {
+            initPerformanceSelectors();
+            updatePerformanceView();
+        }
+        alert("오늘 수입이 누적되어 저장되었습니다.");
+    });
+
+    clearTodayBtn.addEventListener("click", () => {
+        if (!confirm("오늘 수입 기록을 삭제할까요?")) return;
+        const incomeObj = loadIncomeJson();
+        const todayKey = getTodayKey();
+        if (todayKey in incomeObj) {
+            delete incomeObj[todayKey];
+            saveIncomeJson(incomeObj);
+            updateSummary();
+            if (performanceView.classList.contains("active")) {
+                initPerformanceSelectors();
+                updatePerformanceView();
+            }
+            alert("오늘 수입 기록이 삭제되었습니다.");
+        } else {
+            alert("오늘 기록이 없습니다.");
+        }
+    });
+
+    (function init() {
+        if (!localStorage.getItem(STORAGE_KEY_SETTINGS)) {
+            saveSettings(defaultSettings());
+        }
+        updateSummary();
+    })();
+</script>
+
+</body>
+</html>
