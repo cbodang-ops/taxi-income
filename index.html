@@ -254,7 +254,12 @@
 
         <div class="section-title">오늘 마감 수입</div>
         <div class="today-panel">
-            <label for="todayIncome">오늘 마감 수입 (원)</label>
+            <div class="date-select-row" style="display:flex; gap:6px; margin-bottom:6px;">
+    <select id="yearSelectDate" style="flex:1;"></select>
+    <select id="monthSelectDate" style="flex:1;"></select>
+    <select id="daySelectDate" style="flex:1;"></select>
+</div>
+<label for="todayIncome">오늘 마감 수입 (원)</label>
             <input id="todayIncome" type="number" placeholder="예: 250000">
 
             <button id="saveTodayBtn">오늘 수입 저장(누적)</button>
@@ -366,7 +371,12 @@
         if (target === "main") {
             tabMain.classList.add("active");
             mainView.classList.add("active");
-            updateSummary();
+            initDateSelectors();
+        document.getElementById("yearSelectDate").onchange = updateIncomeInput;
+        document.getElementById("monthSelectDate").onchange = updateIncomeInput;
+        document.getElementById("daySelectDate").onchange = updateIncomeInput;
+        updateIncomeInput();
+        updateSummary();
         } else if (target === "performance") {
             tabPerformance.classList.add("active");
             performanceView.classList.add("active");
@@ -553,6 +563,11 @@
             resetDay: resetDay
         };
         saveSettings(settings);
+        initDateSelectors();
+        document.getElementById("yearSelectDate").onchange = updateIncomeInput;
+        document.getElementById("monthSelectDate").onchange = updateIncomeInput;
+        document.getElementById("daySelectDate").onchange = updateIncomeInput;
+        updateIncomeInput();
         updateSummary();
         alert("설정이 저장되었습니다.");
     });
@@ -810,11 +825,16 @@
             return;
         }
         const incomeObj = loadIncomeJson();
-        const todayKey = getTodayKey();
+        const todayKey = getSelectedDateKey();
         const prev = incomeObj[todayKey] ? Number(incomeObj[todayKey]) || 0 : 0;
-        incomeObj[todayKey] = prev + todayVal;
+        incomeObj[todayKey] = todayVal;
         saveIncomeJson(incomeObj);
         todayIncomeInput.value = "";
+        initDateSelectors();
+        document.getElementById("yearSelectDate").onchange = updateIncomeInput;
+        document.getElementById("monthSelectDate").onchange = updateIncomeInput;
+        document.getElementById("daySelectDate").onchange = updateIncomeInput;
+        updateIncomeInput();
         updateSummary();
         if (performanceView.classList.contains("active")) {
             initPerformanceSelectors();
@@ -826,11 +846,16 @@
     clearTodayBtn.addEventListener("click", () => {
         if (!confirm("오늘 수입 기록을 삭제할까요?")) return;
         const incomeObj = loadIncomeJson();
-        const todayKey = getTodayKey();
+        const todayKey = getSelectedDateKey();
         if (todayKey in incomeObj) {
             delete incomeObj[todayKey];
             saveIncomeJson(incomeObj);
-            updateSummary();
+            initDateSelectors();
+        document.getElementById("yearSelectDate").onchange = updateIncomeInput;
+        document.getElementById("monthSelectDate").onchange = updateIncomeInput;
+        document.getElementById("daySelectDate").onchange = updateIncomeInput;
+        updateIncomeInput();
+        updateSummary();
             if (performanceView.classList.contains("active")) {
                 initPerformanceSelectors();
                 updatePerformanceView();
@@ -841,10 +866,71 @@
         }
     });
 
-    (function init() {
+    
+function initDateSelectors(){
+    const now = new Date();
+    const ySel = document.getElementById("yearSelectDate");
+    const mSel = document.getElementById("monthSelectDate");
+    const dSel = document.getElementById("daySelectDate");
+
+    for(let y = now.getFullYear()-2; y <= now.getFullYear()+2; y++){
+        let opt=document.createElement("option");
+        opt.value=y;
+        opt.textContent=y+"년";
+        if(y===now.getFullYear()) opt.selected=true;
+        ySel.appendChild(opt);
+    }
+    for(let m=1;m<=12;m++){
+        let opt=document.createElement("option");
+        opt.value=String(m).padStart(2,"0");
+        opt.textContent=m+"월";
+        if(m===(now.getMonth()+1)) opt.selected=true;
+        mSel.appendChild(opt);
+    }
+    function updateDays(){
+        dSel.innerHTML="";
+        const y=parseInt(ySel.value);
+        const m=parseInt(mSel.value);
+        const last=new Date(y,m,0).getDate();
+        for(let d=1;d<=last;d++){
+            let opt=document.createElement("option");
+            opt.value=String(d).padStart(2,"0");
+            opt.textContent=d+"일";
+            if(d===now.getDate()) opt.selected=true;
+            dSel.appendChild(opt);
+        }
+    }
+    updateDays();
+    ySel.onchange=updateDays;
+    mSel.onchange=updateDays;
+}
+
+function getSelectedDateKey(){
+    const y=document.getElementById("yearSelectDate").value;
+    const m=document.getElementById("monthSelectDate").value;
+    const d=document.getElementById("daySelectDate").value;
+    return `${y}-${m}-${d}`;
+}
+
+function updateIncomeInput(){
+    const dateKey = getSelectedDateKey();
+    const obj = loadIncomeJson();
+    const val = obj[dateKey] ? Number(obj[dateKey]) : "";
+    const inp = document.getElementById("todayIncome");
+    inp.value = val;
+}
+
+
+
+(function init() {
         if (!localStorage.getItem(STORAGE_KEY_SETTINGS)) {
             saveSettings(defaultSettings());
         }
+        initDateSelectors();
+        document.getElementById("yearSelectDate").onchange = updateIncomeInput;
+        document.getElementById("monthSelectDate").onchange = updateIncomeInput;
+        document.getElementById("daySelectDate").onchange = updateIncomeInput;
+        updateIncomeInput();
         updateSummary();
     })();
 </script>
